@@ -1,9 +1,9 @@
 import { camelCasedString, wrapLines } from '@shared/utils/string.utils';
 import { __ARRAY__, AccessModifier } from '../../enums/reserved-name.enum';
 import { PathSegmentInterface } from '../../interfaces/path-segment.interface';
-import { FormStructure } from './function-definition';
-import { FormContext, ValidatorProcessorBase } from './helper/validator-form-context.helper';
-import { VALUE_TYPES, ValueType } from './models/value.type';
+import { FormStructure } from './form-accessor-builder';
+import { FormContext, JsonStructureProcessor } from './json-structure-processor';
+import { VALUE_TYPES, ValueType } from './value-type';
 import { ValidatorRuleHelper } from './validator-rule-helper';
 
 interface Rules {
@@ -80,7 +80,7 @@ export class Validator {
   }
 }
 
-export class BuildPathForm extends ValidatorProcessorBase {
+export class BuildPathForm extends JsonStructureProcessor {
   public constructor(private rules: any) {
     super();
   }
@@ -174,7 +174,8 @@ export const FORM_OUTPUT_WRAPPERS: any = {
   },
 } as const;
 
-export class ReactiveDrivenValidator extends ValidatorProcessorBase {
+export class ReactiveDrivenValidator extends JsonStructureProcessor {
+  private formContext: { [key: string]: { getters: string; creators?: string } } = {};
   private rules!: any;
   private _options: Options = {
     formName: 'form',
@@ -290,7 +291,7 @@ export class ReactiveDrivenValidator extends ValidatorProcessorBase {
   private get creaters(): string {
     return wrapLines(
       Object.keys(this.formContext).map(key => {
-        return this.formContext[key]?.creaters || '';
+        return this.formContext[key]?.creators || '';
       }).filter(el => el)
     );
   }
@@ -376,7 +377,7 @@ export class ReactiveDrivenValidator extends ValidatorProcessorBase {
       if (isArrayType) {
         this.formContext[nameDotNotation] = {
           ...this.formContext[nameDotNotation],
-          creaters: currentFormStructure.creator.withReturn(formStructureTemplate)
+          creators: currentFormStructure.creator.withReturn(formStructureTemplate)
         };
       }
     };
@@ -429,7 +430,7 @@ export class ReactiveDrivenValidator extends ValidatorProcessorBase {
       currentValueType === VALUE_TYPES.ARRAY ||
       currentValueType === VALUE_TYPES.OBJECT
     ) {
-      const content = this.process(value, pathSegments, []);
+      const content = this. process(value, pathSegments, []);
 
       return [OPEN, ...content, CLOSE];
     }

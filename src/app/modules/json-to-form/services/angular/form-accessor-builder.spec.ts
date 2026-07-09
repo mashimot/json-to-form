@@ -1,10 +1,10 @@
 import { __ARRAY__ } from '../../enums/reserved-name.enum';
-import { FormBuilder } from './function-definition';
-import { VALUE_TYPES } from './models/value.type';
+import { FormAccessorBuilder } from './form-accessor-builder';
+import { VALUE_TYPES } from './value-type';
 
-describe('FormBuilder', () => {
+describe('FormAccessorBuilder', () => {
   it('should create an instance', () => {
-    const builder = new FormBuilder([
+    const builder = new FormAccessorBuilder([
       {
         pathKey: 'user',
         pathType: VALUE_TYPES.OBJECT,
@@ -20,7 +20,7 @@ describe('FormBuilder', () => {
   });
 
   it('should generate formStructure for basic path without array', () => {
-    const builder = new FormBuilder([
+    const builder = new FormAccessorBuilder([
       {
         pathKey: 'user',
         pathType: VALUE_TYPES.OBJECT,
@@ -45,7 +45,7 @@ describe('FormBuilder', () => {
   });
 
   it('should generate formStructure with reserved __ARRAY__ handling', () => {
-    const builder = new FormBuilder([
+    const builder = new FormAccessorBuilder([
       {
         pathKey: 'users',
         pathType: VALUE_TYPES.ARRAY,
@@ -76,7 +76,7 @@ describe('FormBuilder', () => {
   });
 
   it('should generate method with multiple array levels correctly', () => {
-    const builder = new FormBuilder([
+    const builder = new FormAccessorBuilder([
       {
         pathKey: 'companies',
         pathType: VALUE_TYPES.ARRAY,
@@ -114,7 +114,7 @@ describe('FormBuilder', () => {
   });
 
   it('should generate getter function with parameters typed 0', () => {
-    const builder = new FormBuilder([
+    const builder = new FormAccessorBuilder([
       {
         pathKey: 'peoples',
         pathType: VALUE_TYPES.ARRAY,
@@ -149,7 +149,7 @@ describe('FormBuilder', () => {
   });
 
   it('should generate getter function with parameters typed 1', () => {
-    const builder = new FormBuilder([
+    const builder = new FormAccessorBuilder([
       {
         pathKey: 'peoples',
         pathType: VALUE_TYPES.ARRAY,
@@ -187,7 +187,7 @@ describe('FormBuilder', () => {
   });
 
   it('should generate getter function with parameters typed 1', () => {
-    const builder = new FormBuilder([
+    const builder = new FormAccessorBuilder([
       {
         pathKey: 'people',
         pathType: VALUE_TYPES.ARRAY,

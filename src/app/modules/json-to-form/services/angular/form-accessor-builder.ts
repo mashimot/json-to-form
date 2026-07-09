@@ -1,11 +1,7 @@
 import { camelCasedString } from '@app/shared/utils/string.utils';
-import { __ARRAY__ } from '../../enums/reserved-name.enum';
 import { PathSegmentInterface } from '../../interfaces/path-segment.interface';
-import { VALUE_TYPES, ValueType } from './models/value.type';
+import { VALUE_TYPES, ValueType } from './value-type';
 
-export type PathInput = string;
-export type Operation = 'get' | 'create';
-export type MethodSuffixMap = Record<Operation, 'getter' | 'creator'>;
 export interface Accessors {
   methodName: string;
   params: string[];
@@ -38,13 +34,6 @@ export interface MethodFromKeypath {
   };
 }
 
-export interface GeneratedMethod {
-  name: string;
-  call: string;
-  previousCall: string;
-  withReturn: string;
-}
-
 export class CodeTemplateGenerator {
   public static createTemplate(
     name: string,
@@ -55,7 +44,7 @@ export class CodeTemplateGenerator {
   }
 }
 
-export class FormBuilder {
+export class FormAccessorBuilder {
   constructor(private mergePathSegments: PathSegmentInterface[] = []) {}
 
   private readonly REACTIVE_FORM_TYPE_MAP: Record<string, string> = {
@@ -95,59 +84,37 @@ export class FormBuilder {
       getter: {
         name: accessorName,
         call: this.buildFunctionCall(accessorCallName, params),
-        withReturn: this.buildFunctionWithReturn(
-          'get',
-          accessorName,
-          params,
-          path,
-          reactiveFormType,
-        ),
+        withReturn: this.buildGetterWithReturn(accessorName, params, path, reactiveFormType),
       },
       creator: {
         name: createFunctionName,
         call: this.buildFunctionCall(createFunctionName, []),
-        withReturn: (content: string[]) => {
-          return this.buildFunctionWithReturn(
-            'create',
-            createFunctionName,
-            params,
-            path,
-            reactiveFormType,
-            content,
-          );
-        },
+        withReturn: (content: string[]) =>
+          CodeTemplateGenerator.createTemplate(createFunctionName, reactiveFormType, content).join(
+            '\n',
+          ),
       },
     };
   }
 
-  private buildFunctionWithReturn(
-    operation: string,
+  private buildGetterWithReturn(
     name: string,
     params: string[],
     pathArray: string[],
     reactiveFormType: string,
-    content: string[] = [],
   ): string {
     const paramListTyped = params.map((p) => `${p}:number`).join(', ');
 
-    if (operation === 'create') {
-      return CodeTemplateGenerator.createTemplate(name, reactiveFormType, content).join('\n');
-    }
-
-    if (operation === 'get') {
-      return [
-        `${name}(${paramListTyped}): ${reactiveFormType} {`,
-        `return this.f.get([${pathArray.join(', ')}]) as ${reactiveFormType};`,
-        `}`,
-      ].join('\n');
-    }
-
-    return `${name}(${paramListTyped}) { /* ${operation} logic here */ }`;
+    return [
+      `${name}(${paramListTyped}): ${reactiveFormType} {`,
+      `return this.f.get([${pathArray.join(', ')}]) as ${reactiveFormType};`,
+      `}`,
+    ].join('\n');
   }
 
   private buildAccessors(): Accessors {
     const suffixArray = 'At';
-    const indexerPreffix = 'index';
+    const indexerPrefix = 'index';
     const reactiveFormType = this.resolveReactiveType();
 
     const methodName = this.uncapitalize(
@@ -169,7 +136,7 @@ export class FormBuilder {
         if (index >= 0) {
           const previousType = this.mergePathSegments[index - 1]?.pathType;
           if (previousType === VALUE_TYPES.ARRAY) {
-            acc.path.push(`${indexerPreffix}${acc.paramCounter}`);
+            acc.path.push(`${indexerPrefix}${acc.paramCounter}`);
             acc.paramCounter++;
           } else {
             acc.path.push(`'${item.pathKey}'`);
@@ -181,14 +148,14 @@ export class FormBuilder {
       { path: [] as string[], paramCounter: 0 },
     );
 
-    const paramList = [...Array(paramCounter).keys()].map((index) => `${indexerPreffix}${index}`);
+    const paramList = [...Array(paramCounter).keys()].map((index) => `${indexerPrefix}${index}`);
 
     return {
       methodName,
       params: paramList,
       index: path?.[path.length - 1],
       lastIndexParam:
-        this.currentValueType === VALUE_TYPES.ARRAY ? `${indexerPreffix}${paramCounter}` : '',
+        this.currentValueType === VALUE_TYPES.ARRAY ? `${indexerPrefix}${paramCounter}` : '',
       path: path,
       reactiveFormType,
       paramCounter,
@@ -215,10 +182,6 @@ export class FormBuilder {
 
   private resolveReactiveType(): string {
     return this.REACTIVE_FORM_TYPE_MAP[this.currentValueType!] ?? '';
-  }
-
-  private create(name: string, reactiveFormType: string, content: string[] | undefined): string[] {
-    return [`${name}(): ${reactiveFormType} {`, `return ${(content || []).join('\n')};`, `}`];
   }
 
   private buildFunctionCall(name: string, params: string[]): string {

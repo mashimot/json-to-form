@@ -1,6 +1,7 @@
 import { __ARRAY__ } from '../enums/reserved-name.enum';
 import { VALUE_TYPES } from './angular/models/value.type';
-import { ValueAnalyzer } from './angular/value-analyzer';
+import { ValueNormalizer } from './angular/value-normalizer';
+import { getValueType } from './angular/value-type';
 
 export type InterfaceMap = Map<string, string>;
 
@@ -14,7 +15,7 @@ export function jsonToTsInterface(json: any, rootName = ['Root']): string {
   }
 
   function resolveType(value: any, key: string[]): string {
-    const valueType = ValueAnalyzer.getValueType(value);
+    const valueType = getValueType(value);
 
     if (valueType === VALUE_TYPES.ARRAY) {
       return resolveArrayType(value, key);
@@ -30,7 +31,7 @@ export function jsonToTsInterface(json: any, rootName = ['Root']): string {
   }
 
   function resolveArrayType(arr: unknown[], key: string[]): string {
-    const normalizedValue = ValueAnalyzer.normalizeValue(arr);
+    const normalizedValue = ValueNormalizer.normalize(arr);
     const { depth, value } = unwrapArray(normalizedValue);
 
     const baseType = resolveType(value, [...key, ...Array(depth).fill(__ARRAY__)]);
@@ -42,7 +43,7 @@ export function jsonToTsInterface(json: any, rootName = ['Root']): string {
     let depth = 0;
 
     depth++;
-    const [firstElement] = ValueAnalyzer.normalizeValue(input);
+    const [firstElement] = ValueNormalizer.normalize(input);
 
     return { depth, value: firstElement };
   }

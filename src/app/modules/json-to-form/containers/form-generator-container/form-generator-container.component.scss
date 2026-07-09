@@ -1,87 +1,115 @@
-.editor-wrapper {
-  height: calc(100vh - 115px);
+// -----------------------------------------------------------------------------
+// Design tokens (VS Code dark theme)
+// -----------------------------------------------------------------------------
+$vscode-bg:            #1e1e1e;
+$vscode-panel-bg:      #252526;
+$vscode-tab-bg:        #2d2d2d;
+$vscode-border:        #3e3e42;
+$vscode-border-subtle: #1e1e1e;
+$vscode-accent:        #007acc;
+$vscode-text:          #ffffff;
+$vscode-text-muted:    #969696;
+$vscode-placeholder:   #888;
+$vscode-link:          #3794ff;
+
+// Height reserved for the app header + tab bar above the editor.
+// Adjust in one place if the top layout changes.
+$editor-offset: 145px;
+$editor-height: calc(100vh - #{$editor-offset});
+
+// -----------------------------------------------------------------------------
+// Editor panels
+// -----------------------------------------------------------------------------
+.editor-wrapper,
+.editor-container {
+  position: relative;
   width: 100%;
+  height: $editor-height;
   overflow: hidden;
 }
 
-ngx-monaco-editor, .monaco-editor {
+ngx-monaco-editor,
+.monaco-editor {
   height: 100% !important;
   width: 100% !important;
 }
 
-.editor-container {
-  position: relative;
-  height: calc(100vh - 115px);
-  width: 100%;
+// -----------------------------------------------------------------------------
+// Overlays
+// -----------------------------------------------------------------------------
+.output-loader-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: rgba(30, 30, 30, 0.6);
+  pointer-events: none;
 }
 
 .empty-overlay {
   position: absolute;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
+  inset: 0;
   z-index: 10;
+  padding: 20px 0 0 65px;
   pointer-events: none;
-
-  padding-top: 20px;    
-  padding-left: 65px; 
-  
   background-color: transparent;
-  color: #888;
+  color: $vscode-placeholder;
   font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+
+  h2 {
+    margin: 0;
+    font-size: 14px;
+    font-weight: normal;
+    line-height: 1.5;
+  }
+
+  p {
+    margin: 2px 0 0 0;
+    font-size: 12px;
+  }
+
+  .link {
+    pointer-events: auto;
+    color: $vscode-link;
+    cursor: pointer;
+  }
 }
 
-.empty-overlay h2 {
-  font-size: 14px; 
-  font-weight: normal;
-  margin: 0;
-  line-height: 1.5;   
-}
-
-.empty-overlay p {
-  font-size: 12px;
-  margin: 2px 0 0 0;
-}
-
-.empty-overlay .link {
-  pointer-events: auto;
-  color: #3794ff;
-  cursor: pointer;
-}
-
-//vs-tab
-:host ::ng-deep .p-tablist-active-bar {
+:host ::ng-deep {
+  .p-tablist-active-bar {
     display: none !important;
-}
+  }
 
-:host ::ng-deep .p-tab {
-    background: #2d2d2d !important;
-    color: #969696 !important;
-    border: none !important;
-    border-radius: 0 !important;
+  .p-tab {
+    position: relative;
+    margin-right: 1px !important;
     padding: 6px 12px !important;
     font-size: 12px !important;
-    margin-right: 1px !important;
-    box-shadow: none !important;
-    position: relative;
-    border-top: 2px solid transparent !important; 
-    transition: none !important;
-}
-
-:host ::ng-deep .p-tab.p-tab-active {
-    background: #1e1e1e !important;
-    color: #ffffff !important;
-    border-top: 2px solid #007acc !important;
-    border-bottom: none !important;
-}
-
-:host ::ng-deep .p-tablist-content {
-    background: #252526 !important;
-    border-bottom: 1px solid #3e3e42 !important;
-}
-
-:host ::ng-deep .p-tabpanels {
-    background: #1e1e1e !important;
+    background: $vscode-tab-bg !important;
+    color: $vscode-text-muted !important;
     border: none !important;
+    border-top: 2px solid transparent !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    transition: none !important;
+
+    &.p-tab-active {
+      background: $vscode-bg !important;
+      color: $vscode-text !important;
+      border-top: 2px solid $vscode-accent !important;
+      border-bottom: none !important;
+    }
+  }
+
+  .p-tablist-content {
+    background: $vscode-panel-bg !important;
+    border-bottom: 1px solid $vscode-border !important;
+  }
+
+  .p-tabpanels {
+    background: $vscode-bg !important;
+    border: none !important;
+  }
 }

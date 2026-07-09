@@ -1,7 +1,15 @@
 import { animate, state, style, transition, trigger } from '@angular/animations';
 import { Clipboard, ClipboardModule } from '@angular/cdk/clipboard';
 import { CommonModule, JsonPipe, NgClass } from '@angular/common';
-import { Component, inject, OnInit } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  ChangeDetectorRef,
+  Component,
+  computed,
+  inject,
+  OnInit,
+  signal,
+} from '@angular/core';
 import {
   AbstractControl,
   FormArray,
@@ -28,8 +36,8 @@ import { TabsModule } from 'primeng/tabs';
 import { TabViewModule } from 'primeng/tabview';
 import { ToolbarModule } from 'primeng/toolbar';
 import { combineLatest, Observable, of } from 'rxjs';
-import { map, startWith, switchMap } from 'rxjs/operators';
-import { VALUE_TYPES } from '../../services/angular/models/value.type';
+import { debounceTime, map, startWith, switchMap, tap } from 'rxjs/operators';
+import { VALUE_TYPES } from '../../services/angular/value-type';
 import { ReactiveDrivenHtml } from '../../services/angular/reactive-driven-html';
 import { ReactiveDrivenValidator } from '../../services/angular/reactive-driven-validator';
 import { JsonToFormService } from '../../services/json-to-form.service';
@@ -68,6 +76,7 @@ import { LoadingService } from './../../../../shared/services/loading.service';
       transition('* <=> *', [animate(500)]),
     ]),
   ],
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class FormGeneratorContainerComponent implements OnInit {
   private formBuilder: UntypedFormBuilder = inject(UntypedFormBuilder);
@@ -75,6 +84,7 @@ export class FormGeneratorContainerComponent implements OnInit {
   private jsonToFormService = inject(JsonToFormService);
   private route = inject(ActivatedRoute);
   private clipboard: Clipboard = inject(Clipboard);
+  private cdr = inject(ChangeDetectorRef);
   private baseOptions = {
     theme: 'vs-dark',
     automaticLayout: true,
@@ -85,25 +95,32 @@ export class FormGeneratorContainerComponent implements OnInit {
   private editorInputInstance!: monaco.editor.IStandaloneCodeEditor;
   private editorOutputInstance!: monaco.editor.IStandaloneCodeEditor;
 
-  public isEditorVisible = true;
+  public isEditorVisible = signal(true);
   public formExamples$: Observable<any> = this.jsonToFormService.getExamples();
-  public iconToggle: { [key: string]: string } = ['pi pi-copy', 'pi pi-copy'].reduce(
-    (acc, icon, index) => {
-      acc[index.toString()] = icon;
-      return acc;
-    },
-    {} as { [key: string]: string },
+  public iconToggle = signal<{ [key: string]: string }>(
+    ['pi pi-copy', 'pi pi-copy'].reduce(
+      (acc, icon, index) => {
+        acc[index.toString()] = icon;
+        return acc;
+      },
+      {} as { [key: string]: string },
+    ),
   );
   public form!: UntypedFormGroup;
   public html: FormControl = new FormControl('');
   public component: FormControl = new FormControl('');
   public monacoErrors: FormControl = new FormControl([]);
   public output: FormControl = new FormControl('');
-  public tabs: any[] = [];
-  public activeIndexPreviewTab: number = 0;
-  public activeIndexJsonTab: number = 0;
-  public hasAnyErrors: boolean = false;
-  public outputTabs: { label: string; value: string }[] = [];
+  public tabs = signal<any[]>([]);
+  public activeIndexPreviewTab = signal(0);
+  public activeIndexJsonTab = signal(0);
+  public hasAnyErrors = signal(false);
+  public outputTabs = signal<{ label: string; value: string }[]>([]);
+  public currentTabValue = computed(
+    () => this.outputTabs()[this.activeIndexPreviewTab()]?.value ?? '',
+  );
+  public isConverting = signal(false);
+  public isMonacoLoading = signal(true);
   public editorOptionsMap: Record<string, any> = {
     input: {
       ...this.baseOptions,
@@ -144,13 +161,13 @@ export class FormGeneratorContainerComponent implements OnInit {
 
   public removeTab(index: number, event: MouseEvent): void {
     event.stopPropagation();
-    this.tabs.splice(index, 1);
+    this.tabs.update((tabs) => tabs.filter((_, i) => i !== index));
   }
 
   public addTab(): void {}
 
   public toggleEditor(): void {
-    this.isEditorVisible = !this.isEditorVisible;
+    this.isEditorVisible.update((v) => !v);
   }
 
   public setTabPreview(index: number): void {
@@ -205,25 +222,25 @@ export class FormGeneratorContainerComponent implements OnInit {
       { label: 'interface.ts', valueKey: 'interfaceCode' },
     ];
 
-    this.outputTabs = baseTabs.map((tab) => {
-      if (this.hasAnyErrors) {
-        return { label: tab.label, value: errors };
-      }
+    this.outputTabs.set(
+      baseTabs.map((tab) => {
+        if (this.hasAnyErrors()) {
+          return { label: tab.label, value: errors };
+        }
+        const value = output?.[tab.valueKey] ?? '';
+        return { label: tab.label, value: value };
+      }),
+    );
 
-      const value = output?.[tab.valueKey] ?? '';
-      return { label: tab.label, value: value };
-    });
-
-    this.applyOutputTab(this.activeIndexPreviewTab);
+    this.applyOutputTab(this.activeIndexPreviewTab());
   }
 
   private applyOutputTab(index: number): void {
-    const tab = this.outputTabs[index];
-
-    this.activeIndexPreviewTab = index;
+    const tab = this.outputTabs()[index];
+    this.activeIndexPreviewTab.set(index);
     this.updateOutputLanguage(tab.label);
-
     this.output.setValue(tab.value, { emitEvent: false });
+    this.cdr.markForCheck();
   }
 
   private initializeEditorStreams(): void {
@@ -232,13 +249,18 @@ export class FormGeneratorContainerComponent implements OnInit {
       this.monacoErrors?.valueChanges.pipe(startWith(this.monacoErrors.value ?? [])),
     ])
       .pipe(
+        tap(() => {
+          this.isConverting.set(true);
+          this.cdr.markForCheck();
+        }),
+        debounceTime(300),
         map(([{ json }, monacoErrors]) => {
           const hasFormErrors = this.f.status === 'INVALID';
           const hasMonacoErrors = monacoErrors.length > 0;
 
-          this.hasAnyErrors = hasFormErrors || hasMonacoErrors;
+          this.hasAnyErrors.set(hasFormErrors || hasMonacoErrors);
 
-          if (this.hasAnyErrors) {
+          if (this.hasAnyErrors()) {
             return {
               converted: null,
               errors: {
@@ -256,6 +278,7 @@ export class FormGeneratorContainerComponent implements OnInit {
       )
       .subscribe({
         next: (result) => {
+          this.isConverting.set(false);
           this.updatePreview(result, JSON.stringify(result.errors, null, 2));
         },
       });
@@ -271,19 +294,16 @@ export class FormGeneratorContainerComponent implements OnInit {
       )
       .subscribe({
         next: ({ data, name }) => {
-          this.tabs = [
-            {
-              name: name,
-              data: data,
-            },
-          ];
+          this.tabs.set([{ name: name, data: data }]);
           this.setJsonValue(JSON.stringify(data, null, 2));
+          this.cdr.markForCheck();
         },
       });
   }
 
   public onInputEditorInit(editor: monaco.editor.IStandaloneCodeEditor) {
     this.editorInputInstance = editor;
+    this.isMonacoLoading.set(false);
     const model = editor.getModel();
 
     if (model) {
@@ -422,16 +442,16 @@ export class FormGeneratorContainerComponent implements OnInit {
   }
 
   public copyToClipboard(content: string = ''): void {
-    const index = this.activeIndexPreviewTab;
+    const index = this.activeIndexPreviewTab();
 
     this.clipboard.copy(content);
     this.toggleCopyIcon(index);
   }
 
   private toggleCopyIcon(index: number): void {
-    this.iconToggle[index] = 'pi pi-check';
+    this.iconToggle.update((m) => ({ ...m, [index]: 'pi pi-check' }));
     setTimeout(() => {
-      this.iconToggle[index] = 'pi pi-copy';
+      this.iconToggle.update((m) => ({ ...m, [index]: 'pi pi-copy' }));
     }, 800);
   }
 

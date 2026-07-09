@@ -1,8 +1,8 @@
 import { camelCasedString, wrapLines } from 'src/app/shared/utils/string.utils';
 import { InputTypeEnum } from '../../enums/input-type.enum';
-import { FormStructure } from './function-definition';
-import { FormContext, ValidatorProcessorBase } from './helper/validator-form-context.helper';
-import { VALUE_TYPES } from './models/value.type';
+import { FormStructure } from './form-accessor-builder';
+import { FormContext, JsonStructureProcessor } from './json-structure-processor';
+import { VALUE_TYPES } from './value-type';
 import { ValidatorRuleHelper } from './validator-rule-helper';
 
 interface Rules {
@@ -403,7 +403,7 @@ export class FormInputGenerator {
   }
 }
 
-export class ReactiveDrivenHtml extends ValidatorProcessorBase {
+export class ReactiveDrivenHtml extends JsonStructureProcessor {
   private rules!: any;
   private triggerValidationOnSubmit: boolean = true;
   private formName: string = 'form';

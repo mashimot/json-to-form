@@ -1,8 +1,8 @@
 <section class="mb-4">
   <div class="vs-theme-wrapper">
-    <p-tabs [value]="activeIndexJsonTab">
+    <p-tabs [value]="activeIndexJsonTab()">
       <p-tablist>
-        @for (tab of tabs; track tab; let i = $index) {
+        @for (tab of tabs(); track tab; let i = $index) {
           <p-tab [value]="i">
             <div class="vs-tab-item">
               <span>{{ featureNameValue }}</span>
@@ -19,7 +19,7 @@
   </div>
 
   <p-splitter
-    [panelSizes]="isEditorVisible ? [33, 67] : [0, 100]"
+    [panelSizes]="isEditorVisible() ? [33, 67] : [0, 100]"
     [minSizes]="[0, 30]"
     styleClass="editor-output-splitter"
   >
@@ -58,13 +58,21 @@
               >
               </ngx-monaco-editor>
 
-              <div class="empty-overlay" *ngIf="!form.get('json')?.value">
-                <p>Start typing...</p>
-                <p>
-                  or
-                  <span class="link" (click)="loadExample()">load an example</span> ·
-                </p>
-              </div>
+              @if (isMonacoLoading()) {
+                <div class="monaco-loader-overlay">
+                  <i class="pi pi-spinner pi-spin" style="font-size: 1.5rem; color: #cccccc"></i>
+                </div>
+              }
+
+              @if (!form.get('json')?.value) {
+                <div class="empty-overlay">
+                  <p>Start typing...</p>
+                  <p>
+                    or
+                    <span class="link" (click)="loadExample()">load an example</span> ·
+                  </p>
+                </div>
+              }
             </div>
           </div>
         </form>
@@ -143,9 +151,9 @@
             style="background-color: #252526; height: 35px"
           >
             <div class="vs-theme-wrapper">
-              <p-tabs [value]="activeIndexPreviewTab">
+              <p-tabs [value]="activeIndexPreviewTab()">
                 <p-tablist>
-                  @for (tab of outputTabs; track tab; let i = $index) {
+                  @for (tab of outputTabs(); track tab; let i = $index) {
                     <p-tab [value]="i" (click)="setTabPreview(i)">
                       <div class="vs-tab-item">
                         <span>{{ tab.label }}</span>
@@ -157,7 +165,12 @@
             </div>
           </div>
         </div>
-        <div class="editor-wrapper flex-1">
+        <div class="editor-wrapper flex-1" style="position: relative">
+          @if (isConverting()) {
+            <div class="output-loader-overlay">
+              <i class="pi pi-spinner pi-spin" style="font-size: 1.5rem; color: #cccccc"></i>
+            </div>
+          }
           <ngx-monaco-editor
             class="h-full"
             [options]="editorOptionsMap.output"
