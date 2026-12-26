@@ -2,6 +2,19 @@ import { camelCasedString } from '@app/shared/utils/string.utils';
 import { PathSegmentInterface } from '../../interfaces/path-segment.interface';
 import { VALUE_TYPES, ValueType } from './value-type';
 
+/**
+ * Type of the parent of a segment (the last one by default). An item with a fixed position
+ * is handled like the field of an object, whose key is the position.
+ */
+export function getParentType(
+  segments: PathSegmentInterface[],
+  index: number = segments.length - 1,
+): ValueType | undefined {
+  return segments[index]?.position === undefined
+    ? segments[index - 1]?.pathType
+    : VALUE_TYPES.OBJECT;
+}
+
 export interface Accessors {
   methodName: string;
   params: string[];
@@ -30,7 +43,7 @@ export interface MethodFromKeypath {
   creator: {
     name: string;
     call: string;
-    withReturn: (content: string[]) => string;
+    withReturn: (content: string[], itemType?: string) => string;
   };
 }
 
@@ -39,8 +52,13 @@ export class CodeTemplateGenerator {
     name: string,
     reactiveFormType: string,
     content: string[] = [],
+    itemType: string = 'any',
   ): string[] {
-    return [`${name}(): ${reactiveFormType} {`, `  return ${content.join('\n')};`, `}`];
+    return [
+      `${name}(item?: ${itemType}): ${reactiveFormType} {`,
+      `  return ${content.join('\n')};`,
+      `}`,
+    ];
   }
 }
 
@@ -58,15 +76,11 @@ export class FormAccessorBuilder {
   }
 
   private get previousValueType(): ValueType | undefined {
-    return this.mergePathSegments?.[this.mergePathSegments.length - 2]?.pathType;
+    return getParentType(this.mergePathSegments);
   }
 
   private get currentValueType(): ValueType | undefined {
     return this.mergePathSegments?.[this.mergePathSegments.length - 1]?.pathType;
-  }
-
-  private get hasArrayInPath(): boolean {
-    return this.mergePathSegments.some((path) => path.pathType === VALUE_TYPES.ARRAY);
   }
 
   private generateMethodFromKeypath(): MethodFromKeypath {
@@ -75,24 +89,27 @@ export class FormAccessorBuilder {
     const capitalized = this.capitalize(methodName);
     const uncapitalized = this.uncapitalize(methodName);
 
-    const accessorName = this.hasArrayInPath ? `get${capitalized}` : `get ${uncapitalized}`;
-    const accessorCallName = this.hasArrayInPath ? accessorName : uncapitalized;
+    const hasParams = params.length > 0;
+    const accessorName = hasParams ? `get${capitalized}` : `get ${uncapitalized}`;
 
     const createFunctionName = `create${capitalized}`;
 
     return {
       getter: {
         name: accessorName,
-        call: this.buildFunctionCall(accessorCallName, params),
+        call: hasParams ? this.buildFunctionCall(accessorName, params) : uncapitalized,
         withReturn: this.buildGetterWithReturn(accessorName, params, path, reactiveFormType),
       },
       creator: {
         name: createFunctionName,
         call: this.buildFunctionCall(createFunctionName, []),
-        withReturn: (content: string[]) =>
-          CodeTemplateGenerator.createTemplate(createFunctionName, reactiveFormType, content).join(
-            '\n',
-          ),
+        withReturn: (content: string[], itemType?: string) =>
+          CodeTemplateGenerator.createTemplate(
+            createFunctionName,
+            reactiveFormType,
+            content,
+            itemType,
+          ).join('\n'),
       },
     };
   }
@@ -121,7 +138,7 @@ export class FormAccessorBuilder {
       this.mergePathSegments
         .map((segment, index) => {
           if (index - 1 >= 0) {
-            const previousType = this.mergePathSegments[index - 1]?.pathType;
+            const previousType = getParentType(this.mergePathSegments, index);
             return previousType === VALUE_TYPES.ARRAY ? suffixArray : segment.pathKeyNormalized;
           }
 
@@ -134,12 +151,12 @@ export class FormAccessorBuilder {
     const { path, paramCounter } = this.mergePathSegments.reduce(
       (acc, item: PathSegmentInterface, index: number) => {
         if (index >= 0) {
-          const previousType = this.mergePathSegments[index - 1]?.pathType;
+          const previousType = getParentType(this.mergePathSegments, index);
           if (previousType === VALUE_TYPES.ARRAY) {
             acc.path.push(`${indexerPrefix}${acc.paramCounter}`);
             acc.paramCounter++;
           } else {
-            acc.path.push(`'${item.pathKey}'`);
+            acc.path.push(item.position === undefined ? `'${item.pathKey}'` : `${item.position}`);
           }
         }
 

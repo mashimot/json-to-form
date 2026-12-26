@@ -1,7 +1,9 @@
 import { __ARRAY__ } from '@app/modules/json-to-form/enums/reserved-name.enum';
 import { PathSegmentInterface } from '@app/modules/json-to-form/interfaces/path-segment.interface';
-import { FormAccessorBuilder, FormStructure } from './form-accessor-builder';
+import { toCamelCaseWord, uncapitalize } from '@app/shared/utils/string.utils';
+import { FormAccessorBuilder, FormStructure, getParentType } from './form-accessor-builder';
 import { VALUE_TYPES, ValueType, getValueType } from './value-type';
+import { inferSchema, isRuleString, resolveField, SchemaNode, simpleTypes } from '../json-schema';
 import { ValueNormalizer } from './value-normalizer';
 
 export interface FormContext {
@@ -14,6 +16,8 @@ export interface FormContext {
   formStructureStack: FormStructure[];
   nameDotNotation: string;
   pathSegments: PathSegmentInterface[];
+  /** Type of the value of a control, when the sample has a single one. */
+  dataType?: string;
 }
 
 export function normalize(rows: (string | null)[][], mode: 'reuse' | 'enumerate' = 'reuse') {
@@ -21,11 +25,15 @@ export function normalize(rows: (string | null)[][], mode: 'reuse' | 'enumerate'
   const used = new Set<string>();
   const counters = new Map<string, number>();
 
-  const makeBase = (s: string) =>
-    String(s)
-      .trim()
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, '_') || 'x';
+  const makeBase = (s: string) => {
+    const name = toCamelCaseWord(
+      s
+        .trim()
+        .replace(/[^A-Za-z0-9]+/g, '_')
+        .replace(/^_|_$/g, ''),
+    );
+    return /^[A-Za-z]/.test(name) ? uncapitalize(name) : `_${name}`;
+  };
 
   function getNameFor(keyLower: string) {
     if (mapping.has(keyLower)) return mapping.get(keyLower)!;
@@ -60,6 +68,7 @@ export function normalize(rows: (string | null)[][], mode: 'reuse' | 'enumerate'
 
 export abstract class JsonStructureProcessor {
   private names: (string | null)[][] = [];
+  private schema!: SchemaNode;
 
   public process(
     object: { [key: string]: any },
@@ -68,6 +77,7 @@ export abstract class JsonStructureProcessor {
   ): string[] {
     if (pathSegments.length === 0) {
       this.names = [];
+      this.schema = inferSchema(object);
     }
 
     const results: string[] = [];
@@ -76,7 +86,12 @@ export abstract class JsonStructureProcessor {
       const value = object[key];
       const normalizedValue = ValueNormalizer.normalize(value);
       const currentValueType = getValueType(normalizedValue);
-      const mergedPathSegments = this.buildPathSegments(key, pathSegments, currentValueType);
+      const mergedPathSegments = this.buildPathSegments(
+        key,
+        pathSegments,
+        currentValueType,
+        ValueNormalizer.isMixedArray(object) ? Number(key) : undefined,
+      );
       const fullKeyPath = mergedPathSegments.map((path) => path.pathKey);
       const fullKeyPathNormalized = mergedPathSegments.map((path) => path.pathKeyNormalized);
       const currentFormStructure = new FormAccessorBuilder(mergedPathSegments).formStructure();
@@ -84,7 +99,10 @@ export abstract class JsonStructureProcessor {
 
       const fullContext: FormContext = {
         key,
-        value: normalizedValue,
+        value:
+          currentValueType === VALUE_TYPES.STRING
+            ? this.resolveRules(value, mergedPathSegments)
+            : normalizedValue,
         previousValueType: this.getPreviousValueType(mergedPathSegments),
         currentValueType: this.getCurrentValueType(mergedPathSegments),
         fullKeyPath,
@@ -92,6 +110,7 @@ export abstract class JsonStructureProcessor {
         formStructureStack,
         nameDotNotation,
         pathSegments: mergedPathSegments,
+        dataType: this.resolveDataType(mergedPathSegments),
       };
 
       results.push(this.handleContext(fullContext));
@@ -102,6 +121,20 @@ export abstract class JsonStructureProcessor {
 
   public abstract handleContext(context: FormContext): string;
 
+  /** Rules written in the JSON are kept; for sample data they are inferred. */
+  private resolveRules(value: unknown, pathSegments: PathSegmentInterface[]): string {
+    if (isRuleString(value)) return value as string;
+
+    return resolveField(this.schema, pathSegments)?.isRequired ? 'required' : '';
+  }
+
+  private resolveDataType(pathSegments: PathSegmentInterface[]): string | undefined {
+    const node = resolveField(this.schema, pathSegments)?.node;
+    const types = node && !node.fields && !node.items ? simpleTypes(node) : [];
+
+    return types.length === 1 ? types[0] : undefined;
+  }
+
   private buildNameDotNotation(name: (string | null)[]): string[] {
     return name.map((segment) => (segment === null ? 'At' : segment));
   }
@@ -110,11 +143,13 @@ export abstract class JsonStructureProcessor {
     currentKey: string,
     pathSegments: PathSegmentInterface[],
     currentValueType: ValueType,
+    position?: number,
   ): PathSegmentInterface[] {
     const isPreviousArray = this.getCurrentValueType(pathSegments) === VALUE_TYPES.ARRAY;
     const newPathSegment = {
-      pathKey: isPreviousArray ? __ARRAY__ : currentKey,
+      pathKey: isPreviousArray && position === undefined ? __ARRAY__ : currentKey,
       pathType: currentValueType,
+      position,
     };
 
     const mergedPathSegments = [...pathSegments, newPathSegment];
@@ -127,12 +162,13 @@ export abstract class JsonStructureProcessor {
 
     return mergedPathSegments.map((segment, index) => ({
       ...segment,
-      pathKeyNormalized: lastNormalizedRow[index],
+      pathKeyNormalized:
+        segment.position === undefined ? lastNormalizedRow[index] : `At${segment.position}`,
     }));
   }
 
   private getPreviousValueType(pathSegments: PathSegmentInterface[]): ValueType | undefined {
-    return pathSegments?.[pathSegments.length - 2]?.pathType;
+    return getParentType(pathSegments);
   }
 
   private getCurrentValueType(pathSegments: PathSegmentInterface[]): ValueType | undefined {

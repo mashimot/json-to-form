@@ -109,7 +109,7 @@ describe('ReactiveDrivenHtml', () => {
         <form [formGroup]="form" (ngSubmit)="onSubmit()">
             <pre>{{ form.value | json }}</pre>
             <fieldset [formArrayName]="'movies'">
-                <div *ngFor="let moviesCtrl of getMovies()?.controls; let index0 = index;">
+                <div *ngFor="let moviesCtrl of movies?.controls; let index0 = index;">
                     <div [formGroupName]="index0">
                         <input type="text" [formControlName]="'adult'">
                         <input type="text" [formControlName]="'backdrop_path'">
@@ -118,9 +118,9 @@ describe('ReactiveDrivenHtml', () => {
                         <div [formGroupName]="'genres'">
                             <input type="number" [formControlName]="'id'">
                             <fieldset [formArrayName]="'production_companies'">
-                                <div *ngFor="let moviesGenresProductionCompanies1Ctrl of getMoviesAtGenresProduction_companies(index0)?.controls; let index1 = index;">
+                                <div *ngFor="let moviesGenresProductionCompanies1Ctrl of getMoviesAtGenresProductionCompanies(index0)?.controls; let index1 = index;">
                                     <fieldset [formArrayName]="index1">
-                                        <div *ngFor="let moviesGenresProductionCompanies2Ctrl of getMoviesAtGenresProduction_companiesAt(index0, index1)?.controls; let index2 = index;">
+                                        <div *ngFor="let moviesGenresProductionCompanies2Ctrl of getMoviesAtGenresProductionCompaniesAt(index0, index1)?.controls; let index2 = index;">
                                             <div [formGroupName]="index2">
                                                 <div [formGroupName]="'production_countries'">
                                                     <input type="text" [formControlName]="'iso_3166_1'">
@@ -198,7 +198,7 @@ describe('ReactiveDrivenHtml', () => {
             <form [formGroup]="form" (ngSubmit)="onSubmit()">
                 <pre>{{ form.value | json }}</pre>
                 <fieldset [formArrayName]="'accounting'">
-                    <div *ngFor="let accountingCtrl of getAccounting()?.controls; let index0 = index;">
+                    <div *ngFor="let accountingCtrl of accounting?.controls; let index0 = index;">
                         <div [formGroupName]="index0">
                             <input type="text" [formControlName]="'firstName'">
                             <input type="text" [formControlName]="'lastName'">
@@ -207,7 +207,7 @@ describe('ReactiveDrivenHtml', () => {
                     </div>
                 </fieldset>
                 <fieldset [formArrayName]="'sales'">
-                    <div *ngFor="let salesCtrl of getSales()?.controls; let index0 = index;">
+                    <div *ngFor="let salesCtrl of sales?.controls; let index0 = index;">
                         <div [formGroupName]="index0">
                             <input type="text" [formControlName]="'firstName'">
                             <input type="text" [formControlName]="'lastName'">
@@ -289,7 +289,7 @@ describe('ReactiveDrivenHtml', () => {
         <form [formGroup]="form" (ngSubmit)="onSubmit()">
             <pre>{{ form.value | json }}</pre>
             <fieldset [formArrayName]="'users'">
-                <div *ngFor="let usersCtrl of getUsers()?.controls; let index0 = index;">
+                <div *ngFor="let usersCtrl of users?.controls; let index0 = index;">
                     <div [formGroupName]="index0">
                         <div [formGroupName]="'name'">
                             <input type="text" [formControlName]="'first'">
@@ -383,23 +383,23 @@ describe('ReactiveDrivenHtml', () => {
         <form [formGroup]="form" (ngSubmit)="onSubmit()">
             <pre>{{ form.value | json }}</pre>
             <fieldset [formArrayName]="'big_ass_array_of_objects'">
-                <div *ngFor="let bigAssArrayOfObjectsCtrl of getBig_ass_array_of_objects()?.controls; let index0 = index;">
+                <div *ngFor="let bigAssArrayOfObjectsCtrl of bigAssArrayOfObjects?.controls; let index0 = index;">
                     <fieldset [formArrayName]="index0">
-                        <div *ngFor="let bigAssArrayOfObjects1Ctrl of getBig_ass_array_of_objectsAt(index0)?.controls; let index1 = index;">
+                        <div *ngFor="let bigAssArrayOfObjects1Ctrl of getBigAssArrayOfObjectsAt(index0)?.controls; let index1 = index;">
                             <fieldset [formArrayName]="index1">
-                                <div *ngFor="let bigAssArrayOfObjects2Ctrl of getBig_ass_array_of_objectsAtAt(index0, index1)?.controls; let index2 = index;">
+                                <div *ngFor="let bigAssArrayOfObjects2Ctrl of getBigAssArrayOfObjectsAtAt(index0, index1)?.controls; let index2 = index;">
                                     <fieldset [formArrayName]="index2">
-                                        <div *ngFor="let bigAssArrayOfObjects3Ctrl of getBig_ass_array_of_objectsAtAtAt(index0, index1, index2)?.controls; let index3 = index;">
+                                        <div *ngFor="let bigAssArrayOfObjects3Ctrl of getBigAssArrayOfObjectsAtAtAt(index0, index1, index2)?.controls; let index3 = index;">
                                             <div [formGroupName]="index3">
                                                 <fieldset [formArrayName]="'first_name'">
-                                                    <div *ngFor="let bigAssArrayOfObjectsFirstName4Ctrl of getBig_ass_array_of_objectsAtAtAtAtFirst_name(index0, index1, index2, index3)?.controls; let index4 = index;">
+                                                    <div *ngFor="let bigAssArrayOfObjectsFirstName4Ctrl of getBigAssArrayOfObjectsAtAtAtAtFirstName(index0, index1, index2, index3)?.controls; let index4 = index;">
                                                         <input type="text" [formControlName]="index4">
                                                     </div>
                                                 </fieldset>
                                                 <fieldset [formArrayName]="'last_name'">
-                                                    <div *ngFor="let bigAssArrayOfObjectsLastName4Ctrl of getBig_ass_array_of_objectsAtAtAtAtLast_name(index0, index1, index2, index3)?.controls; let index4 = index;">
+                                                    <div *ngFor="let bigAssArrayOfObjectsLastName4Ctrl of getBigAssArrayOfObjectsAtAtAtAtLastName(index0, index1, index2, index3)?.controls; let index4 = index;">
                                                         <fieldset [formArrayName]="index4">
-                                                            <div *ngFor="let bigAssArrayOfObjectsLastName5Ctrl of getBig_ass_array_of_objectsAtAtAtAtLast_nameAt(index0, index1, index2, index3, index4)?.controls; let index5 = index;">
+                                                            <div *ngFor="let bigAssArrayOfObjectsLastName5Ctrl of getBigAssArrayOfObjectsAtAtAtAtLastNameAt(index0, index1, index2, index3, index4)?.controls; let index5 = index;">
                                                                 <input type="text" [formControlName]="index5">
                                                             </div>
                                                         </fieldset>
