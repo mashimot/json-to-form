@@ -15,23 +15,49 @@ export class ValueNormalizer {
     return '';
   }
 
+  /**
+   * Items that are all alike are reduced to a single one, used as the model of the list.
+   * A mixed array is kept as it is, because each position has its own structure.
+   */
   public static mergeArrayItems(value: any[]): any[] {
-    if (value.length === 0) return value;
+    if (this.isMixedArray(value)) return value;
 
-    const [first] = value;
+    const items = value.filter((item) => item !== null);
+    if (items.length === 0) return value.slice(0, 1);
 
-    const objectItems = value.filter((item) => getValueType(item) === VALUE_TYPES.OBJECT);
-    const allObjects = value.every((item) => getValueType(item) === VALUE_TYPES.OBJECT);
+    if (items.every((item) => this.isPlainObject(item))) return [this.deepMergeAll(items)];
+    if (items.every((item) => Array.isArray(item)))
+      if (items.every((item) => Array.isArray(item))) {
+        return [items.reduce((all, item) => this.mergeArrays(all, item))];
+      }
 
-    if (allObjects) {
-      return [this.deepMergeAll(value)];
-    }
+    return [items[0]];
+  }
 
-    if (objectItems.length > 0) {
-      return [this.deepMergeAll(objectItems)];
-    }
+  /** Whether the array holds more than one of: objects, arrays and simple values. */
+  public static isMixedArray(value: unknown): boolean {
+    if (!Array.isArray(value)) return false;
 
-    return [first];
+    const structures = value
+      .filter((item) => item !== null)
+      .map((item) =>
+        Array.isArray(item) ? 'array' : typeof item === 'object' ? 'object' : 'value',
+      );
+
+    return new Set(structures).size > 1;
+  }
+
+  /** Lists are joined; mixed arrays are merged position by position. */
+  private static mergeArrays(a: any[], b: any[]): any[] {
+    if (!this.isMixedArray([...a, ...b])) return [...a, ...b];
+
+    const longest = a.length >= b.length ? a : b;
+    return longest.map((_, index) => {
+      const [left, right] = [a[index], b[index]];
+      if (this.isPlainObject(left) && this.isPlainObject(right)) return this.deepMerge(left, right);
+      if (Array.isArray(left) && Array.isArray(right)) return this.mergeArrays(left, right);
+      return left ?? right;
+    });
   }
 
   private static deepMergeAll(objects: any[]): any {
@@ -45,7 +71,9 @@ export class ValueNormalizer {
       Object.keys(source).forEach((key) => {
         if (this.isPlainObject(source[key])) {
           output[key] = key in output ? this.deepMerge(output[key], source[key]) : source[key];
-        } else {
+        } else if (Array.isArray(source[key]) && Array.isArray(output[key])) {
+          output[key] = this.mergeArrays(output[key], source[key]);
+        } else if (source[key] !== null || !(key in output)) {
           output[key] = source[key];
         }
       });
