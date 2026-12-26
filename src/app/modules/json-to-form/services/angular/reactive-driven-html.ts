@@ -45,7 +45,8 @@ export class BootstrapInputTemplateBuilder implements InputTemplateStrategy {
   }
 
   input(type: string): string {
-    return `<input type="${type}" ${this.formControlClass} ${this.id} ${this.ngClass} ${this.formControlNameAttr}="${this.index}">`;
+    const cssClass = type === InputTypeEnum.CHECKBOX ? 'class="form-check-input"' : this.formControlClass;
+    return `<input type="${type}" ${cssClass} ${this.id} ${this.ngClass} ${this.formControlNameAttr}="${this.index}">`;
   }
 
   textarea(): string {
@@ -338,7 +339,8 @@ export class FormInputGenerator {
   constructor(
     private readonly framework: FrameworkType,
     private readonly formContext: any,
-    private readonly rules: string[]
+    private readonly rules: string[],
+    private readonly dataType?: string
   ) { }
 
   public get currentFormStructure(): FormStructure {
@@ -353,11 +355,18 @@ export class FormInputGenerator {
     const { builder, wrapper } = this.getDependenciesForFramework();
 
     const dispatcher = new InputTemplateDispatcher(builder);
-    const inputType = this.getInputTypeFromRules(this.rules);
-    const inputHtml = dispatcher.resolve(inputType);
+    const inputHtml = this.isToggle
+      ? builder.input(InputTypeEnum.CHECKBOX)
+      : dispatcher.resolve(this.getInputTypeFromRules(this.rules));
     const validationHtml = new FormValidatorGenerator().generate(this.rules, `${FormEnum.ABSCTRACT_CONTROL}`).join('');
 
     return wrapper(inputHtml, validationHtml).build();
+  }
+
+  /** A boolean is a single checkbox; `html:checkbox` is a list of options. */
+  private get isToggle(): boolean {
+    const hasHtmlRule = this.rules.some((rule) => ValidatorRuleHelper.parseStringRule(rule)[0] === 'html');
+    return this.dataType === VALUE_TYPES.BOOLEAN && !hasHtmlRule;
   }
 
   public getInputTypeFromRules(rules: string[]): InputTypeEnum {
@@ -370,7 +379,7 @@ export class FormInputGenerator {
       return this.typeExists(type);
     }
 
-    return InputTypeEnum.TEXT;
+    return this.dataType === VALUE_TYPES.NUMBER ? InputTypeEnum.NUMBER : InputTypeEnum.TEXT;
   }
 
   private typeExists(type: InputTypeEnum): InputTypeEnum {
@@ -444,7 +453,7 @@ export class ReactiveDrivenHtml extends JsonStructureProcessor {
   }
 
   public handleContext(context: FormContext): string {
-    const { key, value, currentValueType, previousValueType, currentFormStructure, formStructureStack, pathSegments } = context;
+    const { value, currentValueType, previousValueType, currentFormStructure, formStructureStack, pathSegments } = context;
     const previousFormStructure = formStructureStack[formStructureStack.length - 1];
     const formContext = {
       current: currentFormStructure,
@@ -475,7 +484,7 @@ export class ReactiveDrivenHtml extends JsonStructureProcessor {
       const formIndex =
         previousValueType === VALUE_TYPES.ARRAY
           ? formContext.previous?.lastIndexParam
-          : `'${key}'`;
+          : currentFormStructure.index;
 
       if (currentValueType === VALUE_TYPES.ARRAY) {
         return [
@@ -509,9 +518,9 @@ export class ReactiveDrivenHtml extends JsonStructureProcessor {
 
       return previousValueType === VALUE_TYPES.ARRAY
         ? wrapLines([
+            ...addButton,
             ...openLoopTag,
             // '<div class="d-flex mb-2">',
-            ...addButton,
             ...deleteButton,
             // '</div>',
             ...open,
@@ -549,6 +558,7 @@ export class ReactiveDrivenHtml extends JsonStructureProcessor {
         this.options.framework,
         formContext,
         rules,
+        context.dataType,
       ).generate();
 
       return previousValueType === VALUE_TYPES.ARRAY
