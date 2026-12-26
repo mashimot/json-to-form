@@ -344,7 +344,7 @@ export class FormGeneratorContainerComponent implements OnInit {
       html: html_beautify(html.join('\n'), {
         indent_size: 2,
       }),
-      interfaceCode: js_beautify(jsonToTsInterface(newJson), {
+      interfaceCode: js_beautify(jsonToTsInterface(newJson, this.featureNameControl?.value), {
         indent_size: 2,
       }),
     };
