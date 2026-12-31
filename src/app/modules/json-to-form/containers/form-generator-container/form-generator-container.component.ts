@@ -55,7 +55,6 @@ import { LoadingService } from './../../../../shared/services/loading.service';
     NgClass,
     FormsModule,
     MonacoEditorModule,
-    JsonPipe,
     TabsModule,
     ToolbarModule,
     ButtonModule,
