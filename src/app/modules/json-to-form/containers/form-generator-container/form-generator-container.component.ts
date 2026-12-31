@@ -29,11 +29,10 @@ import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { InputTextModule } from 'primeng/inputtext';
 import { MessageModule } from 'primeng/message';
-import { OverlayPanelModule } from 'primeng/overlaypanel';
+import { PopoverModule } from 'primeng/popover';
 import { RadioButtonModule } from 'primeng/radiobutton';
 import { SplitterModule } from 'primeng/splitter';
 import { TabsModule } from 'primeng/tabs';
-import { TabViewModule } from 'primeng/tabview';
 import { ToolbarModule } from 'primeng/toolbar';
 import { combineLatest, Observable, of } from 'rxjs';
 import { debounceTime, map, startWith, switchMap, tap } from 'rxjs/operators';
@@ -63,10 +62,9 @@ import { LoadingService } from './../../../../shared/services/loading.service';
     CardModule,
     RadioButtonModule,
     InputTextModule,
-    OverlayPanelModule,
+    PopoverModule,
     MessageModule,
     ClipboardModule,
-    TabViewModule,
     SplitterModule,
   ],
   animations: [
