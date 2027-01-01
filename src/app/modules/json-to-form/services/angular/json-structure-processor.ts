@@ -1,10 +1,11 @@
 import { __ARRAY__ } from '@app/modules/json-to-form/enums/reserved-name.enum';
 import { PathSegmentInterface } from '@app/modules/json-to-form/interfaces/path-segment.interface';
-import { toCamelCaseWord, uncapitalize } from '@app/shared/utils/string.utils';
+import { uncapitalize } from '@app/shared/utils/string.utils';
 import { FormAccessorBuilder, FormStructure, getParentType } from './form-accessor-builder';
 import { VALUE_TYPES, ValueType, getValueType } from './value-type';
 import { inferSchema, isRuleString, resolveField, SchemaNode, simpleTypes } from '../json-schema';
 import { ValueNormalizer } from './value-normalizer';
+import { numberedName, pascalCase } from '../unique-name';
 
 export interface FormContext {
   key: string;
@@ -16,53 +17,48 @@ export interface FormContext {
   formStructureStack: FormStructure[];
   nameDotNotation: string;
   pathSegments: PathSegmentInterface[];
-  /** Type of the value of a control, when the sample has a single one. */
   dataType?: string;
 }
 
-export function normalize(rows: (string | null)[][], mode: 'reuse' | 'enumerate' = 'reuse') {
-  const mapping = new Map<string, string>();
-  const used = new Set<string>();
-  const counters = new Map<string, number>();
+export function normalize(rows: (string | null)[][]) {
+  const reserved = ['F', 'Data', 'Form', 'FormBuilder', 'FormSubmitAttempt', 'Constructor'];
+  const scopes = new Map<string, { mapping: Map<string, string>; used: Set<string> }>();
+  const methodNames = new Set<string>();
 
-  const makeBase = (s: string) => {
-    const name = toCamelCaseWord(
-      s
-        .trim()
-        .replace(/[^A-Za-z0-9]+/g, '_')
-        .replace(/^_|_$/g, ''),
+  function getNameFor(key: string, path: (string | null)[], prefix: string) {
+    const scopeKey = JSON.stringify(path);
+    const scope = scopes.get(scopeKey) ?? {
+      mapping: new Map<string, string>(),
+      used: new Set<string>(path.length === 0 ? reserved : []),
+    };
+    scopes.set(scopeKey, scope);
+
+    if (scope.mapping.has(key)) return scope.mapping.get(key)!;
+
+    const name = numberedName(
+      pascalCase(key),
+      (candidate) => !scope.used.has(candidate) && !methodNames.has(prefix + candidate),
     );
-    return /^[A-Za-z]/.test(name) ? uncapitalize(name) : `_${name}`;
-  };
-
-  function getNameFor(keyLower: string) {
-    if (mapping.has(keyLower)) return mapping.get(keyLower)!;
-
-    const base = makeBase(keyLower);
-    if (mode === 'reuse') {
-      let name = base;
-      let i = 0;
-      while (used.has(name)) {
-        i += 1;
-        name = base + i;
-      }
-      mapping.set(keyLower, name);
-      used.add(name);
-      counters.set(base, (counters.get(base) || 0) + 1);
-      return name;
-    } else {
-      const count = counters.get(base) || 0;
-      const name = count === 0 ? base : base + count;
-      mapping.set(keyLower, name);
-      used.add(name);
-      counters.set(base, count + 1);
-      return name;
-    }
+    scope.mapping.set(key, name);
+    scope.used.add(name);
+    methodNames.add(prefix + name);
+    return name;
   }
 
-  const normalizedRows = rows.map((row) =>
-    row.map((token) => (token === null ? token : getNameFor(String(token)))),
-  );
+  const normalizedRows = rows.map((row) => {
+    let prefix = '';
+
+    return row.map((token, index) => {
+      if (token === null) {
+        prefix += 'At';
+        return token;
+      }
+
+      const name = getNameFor(token, row.slice(0, index), prefix);
+      prefix += name;
+      return uncapitalize(name);
+    });
+  });
   return { normalizedRows };
 }
 
@@ -121,7 +117,6 @@ export abstract class JsonStructureProcessor {
 
   public abstract handleContext(context: FormContext): string;
 
-  /** Rules written in the JSON are kept; for sample data they are inferred. */
   private resolveRules(value: unknown, pathSegments: PathSegmentInterface[]): string {
     if (isRuleString(value)) return value as string;
 
@@ -157,7 +152,7 @@ export abstract class JsonStructureProcessor {
     const fullKeyPath = mergedPathSegments.map((segment) => segment.pathKey);
     this.names.push(fullKeyPath);
 
-    const { normalizedRows } = normalize(this.names, 'reuse');
+    const { normalizedRows } = normalize(this.names);
     const lastNormalizedRow = normalizedRows[normalizedRows.length - 1];
 
     return mergedPathSegments.map((segment, index) => ({
