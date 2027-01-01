@@ -1,11 +1,8 @@
 import { camelCasedString } from '@app/shared/utils/string.utils';
+import { removeAccents } from '../unique-name';
 import { PathSegmentInterface } from '../../interfaces/path-segment.interface';
 import { VALUE_TYPES, ValueType } from './value-type';
 
-/**
- * Type of the parent of a segment (the last one by default). An item with a fixed position
- * is handled like the field of an object, whose key is the position.
- */
 export function getParentType(
   segments: PathSegmentInterface[],
   index: number = segments.length - 1,
@@ -47,6 +44,10 @@ export interface MethodFromKeypath {
   };
 }
 
+export function creatorParam(reactiveFormType: string): 'value' | 'item' {
+  return reactiveFormType === 'FormControl' ? 'value' : 'item';
+}
+
 export class CodeTemplateGenerator {
   public static createTemplate(
     name: string,
@@ -54,12 +55,18 @@ export class CodeTemplateGenerator {
     content: string[] = [],
     itemType: string = 'any',
   ): string[] {
+    const param = creatorParam(reactiveFormType);
+
     return [
-      `${name}(item?: ${itemType}): ${reactiveFormType} {`,
+      `${name}(${param}?: ${itemType}): ${reactiveFormType} {`,
       `  return ${content.join('\n')};`,
       `}`,
     ];
   }
+}
+
+export function quoteKey(key: string): string {
+  return `'${key.replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`;
 }
 
 export class FormAccessorBuilder {
@@ -156,7 +163,7 @@ export class FormAccessorBuilder {
             acc.path.push(`${indexerPrefix}${acc.paramCounter}`);
             acc.paramCounter++;
           } else {
-            acc.path.push(item.position === undefined ? `'${item.pathKey}'` : `${item.position}`);
+            acc.path.push(item.position === undefined ? quoteKey(item.pathKey as string) : `${item.position}`);
           }
         }
 
@@ -180,8 +187,10 @@ export class FormAccessorBuilder {
   }
 
   private getAttributeName(suffix: number = 1): string {
-    const baseName = camelCasedString(this.pathKeySegments.join('.'), true);
-    return suffix > 0 ? `${baseName}${suffix}` : baseName;
+    const baseName = camelCasedString(removeAccents(this.pathKeySegments.join('.')), true);
+    const name = suffix > 0 ? `${baseName}${suffix}` : baseName;
+
+    return /^[a-z]/i.test(name) ? name : `item${name}`;
   }
 
   public formStructure(): FormStructure {
