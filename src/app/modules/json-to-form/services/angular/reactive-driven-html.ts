@@ -16,7 +16,10 @@ enum FormEnum {
   FIELD_ID = `path`,
 }
 
-/* eslint-disable */
+function escapeAttribute(code: string = ''): string {
+  return code.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
+}
+
 export class BootstrapInputTemplateBuilder implements InputTemplateStrategy {
   constructor(
     private readonly item: FormStructure
@@ -82,7 +85,6 @@ export class BootstrapInputTemplateBuilder implements InputTemplateStrategy {
   }
 }
 
-/* eslint-disable */
 export class PlainInputTemplateBuilder implements InputTemplateStrategy {
   constructor(
     private readonly item: FormStructure
@@ -178,7 +180,6 @@ export class FormValidatorGenerator {
   }
 }
 
-/* eslint-disable */
 export class FormUtils {
   generateLoopWrapper(item: FormStructure): [string[], string[]] {
     const index = item.lastIndexParam;
@@ -198,7 +199,6 @@ export class FormUtils {
     ];
   }
 
-  /* eslint-disable */
   public generateDeleteButton(previousFormStructure: FormStructure | undefined, currentFormStructure: FormStructure | undefined): string[] {
     const get = previousFormStructure?.getter.call;
     const index = previousFormStructure?.lastIndexParam;
@@ -221,7 +221,6 @@ export class FormUtils {
     ];
   }
 
-  /* eslint-disable */
   public generateAddButton(
     previousFormStructure: FormStructure | undefined,
     currentFormStructure: FormStructure
@@ -283,9 +282,8 @@ export class BootstrapFormWrapperBuilder {
   ) {}
 
   build(): string {
-    const pathExpression = `[${this.item.path.join(', ')}] as path`;
+    const pathExpression = `[${escapeAttribute(this.item.path.join(', '))}] as path`;
     
-    /* eslint-disable */
     return [
       `<ng-container *ngIf="${pathExpression}">`,
         `<div class="form-group">`,
@@ -316,7 +314,6 @@ export class PlainFormWrapperBuilder {
     const pathExpression = `[${this.item.path.join(', ')}] as path`;
 
     return [this.inputHtml].join("\n");
-    /* eslint-disable */
     return [
       `<ng-container *ngIf="${pathExpression}">`,
         `<div>`,
@@ -363,7 +360,6 @@ export class FormInputGenerator {
     return wrapper(inputHtml, validationHtml).build();
   }
 
-  /** A boolean is a single checkbox; `html:checkbox` is a list of options. */
   private get isToggle(): boolean {
     const hasHtmlRule = this.rules.some((rule) => ValidatorRuleHelper.parseStringRule(rule)[0] === 'html');
     return this.dataType === VALUE_TYPES.BOOLEAN && !hasHtmlRule;
@@ -439,7 +435,6 @@ export class ReactiveDrivenHtml extends JsonStructureProcessor {
     this.triggerValidationOnSubmit = triggerValidationOnSubmit;
   }
 
-  /* eslint-disable */
   public generate(): string[] {
     return [
       `<form [formGroup]="${this.formName}" (ngSubmit)="onSubmit()">`,
@@ -456,7 +451,10 @@ export class ReactiveDrivenHtml extends JsonStructureProcessor {
     const { value, currentValueType, previousValueType, currentFormStructure, formStructureStack, pathSegments } = context;
     const previousFormStructure = formStructureStack[formStructureStack.length - 1];
     const formContext = {
-      current: currentFormStructure,
+      current: {
+        ...currentFormStructure,
+        index: escapeAttribute(currentFormStructure.index),
+      },
       previous: previousFormStructure,
     };
 
@@ -484,7 +482,7 @@ export class ReactiveDrivenHtml extends JsonStructureProcessor {
       const formIndex =
         previousValueType === VALUE_TYPES.ARRAY
           ? formContext.previous?.lastIndexParam
-          : currentFormStructure.index;
+          : formContext.current.index;
 
       if (currentValueType === VALUE_TYPES.ARRAY) {
         return [
@@ -520,9 +518,7 @@ export class ReactiveDrivenHtml extends JsonStructureProcessor {
         ? wrapLines([
             ...addButton,
             ...openLoopTag,
-            // '<div class="d-flex mb-2">',
             ...deleteButton,
-            // '</div>',
             ...open,
             ...innerHtml,
             ...close,
