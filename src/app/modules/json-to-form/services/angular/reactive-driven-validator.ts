@@ -3,21 +3,19 @@ import { AccessModifier } from '../../enums/reserved-name.enum';
 import { PathSegmentInterface } from '../../interfaces/path-segment.interface';
 import { holdsOnly, resolveField } from '../json-schema';
 import { JsonInterface } from '../json-to-interface';
-import { FormStructure } from './form-accessor-builder';
+import { creatorParam, FormStructure, quoteKey } from './form-accessor-builder';
 import { FormContext, JsonStructureProcessor } from './json-structure-processor';
 import { VALUE_TYPES } from './value-type';
 import { ValidatorRuleHelper } from './validator-rule-helper';
 
 const IDENTIFIER = /^[A-Za-z_$][\w$]*$/;
 
-/** The JSON the form is built from: sample data or validation rules. */
 export type FormRules = Record<string, unknown>;
 
 export interface ReactiveDrivenOptions {
   formBuildMode?: FormOutputFormat;
 }
 
-/** The kinds of control: FormControl (string), FormGroup (object) and FormArray (array). */
 type ControlType =
   | typeof VALUE_TYPES.STRING
   | typeof VALUE_TYPES.OBJECT
@@ -30,7 +28,6 @@ interface Wrapper {
 
 type OptionChoice = string | { id: number; mock: number };
 
-/** A control of the form, with the controls inside it. */
 interface ControlNode {
   key: string;
   type: ControlType;
@@ -40,7 +37,6 @@ interface ControlNode {
   children: ControlNode[];
 }
 
-/** An expression of the generated code that reads the data of a control. */
 interface DataSource {
   code: string;
   isAny: boolean;
@@ -63,10 +59,8 @@ export class Validator {
       .filter((el) => el);
   }
 
-  //$attribute, $value, $parameters, $this
   public validate(attribute: string, rule: string): string {
-    const [newRule, parameters] = ValidatorRuleHelper.parseStringRule(rule); //{rule}:{parameters}
-    //$value = $this->getValue($attribute);
+    const [newRule, parameters] = ValidatorRuleHelper.parseStringRule(rule);
 
     if (newRule === 'min') {
       return this.validateMin(parameters);
@@ -239,7 +233,6 @@ export class ReactiveDrivenValidator extends JsonStructureProcessor {
     ];
   }
 
-  /** The code that creates a control, filled with the given data. */
   private render(node: ControlNode, data: DataSource): string {
     const { OPEN, CLOSE } = this.getFormWrapper(node.type);
 
@@ -281,7 +274,6 @@ export class ReactiveDrivenValidator extends JsonStructureProcessor {
     );
   }
 
-  /** Reads the field or the position of a child from the data of its parent. */
   private access(path: PathSegmentInterface[], data: DataSource, child: ControlNode): DataSource {
     const { position } = child.path[child.path.length - 1];
     const source = this.cast(path, data, position !== undefined);
@@ -290,15 +282,11 @@ export class ReactiveDrivenValidator extends JsonStructureProcessor {
         ? `[${position}]`
         : IDENTIFIER.test(child.key)
           ? child.key
-          : `[${this.quote(child.key)}]`;
+          : `[${quoteKey(child.key)}]`;
 
     return { code: `${source.code}?.${property}`, isAny: source.isAny };
   }
 
-  /**
-   * The interface does not describe each position of a mixed array, and a value that may have
-   * other shapes can not be read directly. Both are read as `any`.
-   */
   private cast(path: PathSegmentInterface[], data: DataSource, isMixed = false): DataSource {
     if (data.isAny || path.length === 0) return data;
 
@@ -312,12 +300,14 @@ export class ReactiveDrivenValidator extends JsonStructureProcessor {
 
   private creator(node: ControlNode): string {
     const type = this.model.typeAt(node.path);
-    const body = this.render(node, { code: 'item', isAny: type === 'any' });
+    const body = this.render(node, {
+      code: creatorParam(node.structure.reactiveFormType),
+      isAny: type === 'any',
+    });
 
     return node.structure.creator.withReturn([body], type);
   }
 
-  /** An item of a list built by a creator. The positions of mixed arrays are not. */
   private isListItem(node: ControlNode): boolean {
     const segment = node.path[node.path.length - 1];
     const parent = node.path[node.path.length - 2];
@@ -347,7 +337,6 @@ export class ReactiveDrivenValidator extends JsonStructureProcessor {
     ].filter(Boolean);
   }
 
-  /* eslint-disable */
   private componentDecorator(): string[] {
     const asyncPipe = this.optionChoices.length > 0 ? 'AsyncPipe' : '';
     return [
@@ -380,7 +369,6 @@ export class ReactiveDrivenValidator extends JsonStructureProcessor {
     return [`constructor(`, `private formBuilder: FormBuilder`, `) {}`];
   }
 
-  /* eslint-disable */
   private getNgOnInit(formGroup: string[]): string[] {
     return [
       `ngOnInit(): void {`,
@@ -393,7 +381,6 @@ export class ReactiveDrivenValidator extends JsonStructureProcessor {
     ];
   }
 
-  /* eslint-disable */
   private submitMethod(): string[] {
     return [
       `onSubmit(): void {`,
@@ -415,10 +402,6 @@ export class ReactiveDrivenValidator extends JsonStructureProcessor {
 
   private extractRules(value: string): string[] {
     return value.split('|');
-  }
-
-  private quote(key: string): string {
-    return `'${key.replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`;
   }
 
   private addOptionChoices(node: ControlNode): void {
